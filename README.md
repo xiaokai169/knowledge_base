@@ -90,6 +90,24 @@ npm run dist     # 打包 Windows 安装程序到 release/
 
 > 发布说明：安装包等二进制文件放在 GitHub Releases，而非提交进 Git 仓库，避免仓库体积膨胀。
 
+## AI 整理
+
+在「新建笔记」里粘贴随手写的内容，点「用 AI 整理」，AI 会按固定模板生成标题、类型、标签、一句话价值、正文和关联，预览确认后入库。
+
+首次使用需在侧边栏底部「AI 设置」里填写 OpenAI 兼容接口（密钥只保存在本机 `settings.json`）：
+
+| 服务 | Base URL | 模型示例 |
+| --- | --- | --- |
+| DeepSeek | https://api.deepseek.com/v1 | deepseek-chat |
+| Kimi | https://api.moonshot.cn/v1 | moonshot-v1-8k |
+| 智谱 | https://open.bigmodel.cn/api/paas/v4 | glm-4-flash |
+| OpenAI | https://api.openai.com/v1 | gpt-4o-mini |
+| 本地 Ollama | http://localhost:11434/v1 | qwen2.5 |
+
+## 分组（父级）
+
+在「全部笔记」视图点「分组」即可新建一个分组作为父级，把笔记归入后，列表会按分组分节展示、可折叠；笔记面板里也能直接设置分组。
+
 ## 技术栈
 
 Electron 33 · React 18 · TypeScript · Vite（electron-vite）· Tailwind CSS · Tiptap · zustand · electron-updater
