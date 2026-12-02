@@ -72,6 +72,24 @@ npm run dist     # 打包 Windows 安装程序到 release/
 | `Ctrl N` | 新建笔记 |
 | `Ctrl K` | 聚焦搜索框 |
 
+## 自动更新
+
+应用集成了 `electron-updater`：安装版启动后会自动检查 GitHub Releases 上的新版本，发现更新时在顶部横幅提示「下载更新 → 重启并安装」，侧边栏底部也有「检查更新」入口。
+
+### 发布新版本
+
+1. 修改 `package.json` 中的 `version`，例如 `0.1.0` → `0.1.1`。
+2. 执行：
+
+   ```bash
+   npm run release
+   ```
+
+   脚本会构建、打包，并把安装包、`latest.yml`、blockmap 上传到 GitHub Releases（自动复用 `gh auth` 的登录态作为令牌）。
+3. 旧版本用户下次启动时会收到更新提示。
+
+> 发布说明：安装包等二进制文件放在 GitHub Releases，而非提交进 Git 仓库，避免仓库体积膨胀。
+
 ## 技术栈
 
-Electron 33 · React 18 · TypeScript · Vite（electron-vite）· Tailwind CSS · Tiptap · zustand
+Electron 33 · React 18 · TypeScript · Vite（electron-vite）· Tailwind CSS · Tiptap · zustand · electron-updater
