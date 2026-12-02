@@ -1,6 +1,6 @@
 {
   "name": "zhishiku",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "个人知识库 — 收集、检索、复用",
   "main": "./out/main/index.js",
   "author": "zhishiku",

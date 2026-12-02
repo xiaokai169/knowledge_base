@@ -4,6 +4,7 @@ export interface FilterState {
   status: NoteStatus | 'all'
   type: NoteType | 'all'
   tag: string | null
+  group: string | null
 }
 
 export function scoreNote(note: Note, query: string): number {
@@ -14,6 +15,7 @@ export function scoreNote(note: Note, query: string): number {
   if (note.value.toLowerCase().includes(q)) score += 60
   if (note.tags.some((t) => t.toLowerCase().includes(q))) score += 40
   if (note.source.toLowerCase().includes(q)) score += 20
+  if (note.group.toLowerCase().includes(q)) score += 20
   if (note.body.toLowerCase().includes(q)) score += 10
   if (note.relations.some((r) => r.toLowerCase().includes(q))) score += 15
   return score
@@ -24,6 +26,7 @@ export function filterNotes(notes: Note[], query: string, filter: FilterState): 
   if (filter.status !== 'all') list = list.filter((n) => n.status === filter.status)
   if (filter.type !== 'all') list = list.filter((n) => n.type === filter.type)
   if (filter.tag) list = list.filter((n) => n.tags.includes(filter.tag as string))
+  if (filter.group) list = list.filter((n) => n.group === filter.group)
 
   const q = query.trim()
   if (q) {
@@ -49,8 +52,32 @@ export function tagFrequency(notes: Note[]): { tag: string; count: number }[] {
     .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag))
 }
 
+export function groupFrequency(notes: Note[]): { group: string; count: number }[] {
+  const map = new Map<string, number>()
+  let ungrouped = 0
+  for (const note of notes) {
+    if (note.group) map.set(note.group, (map.get(note.group) ?? 0) + 1)
+    else ungrouped += 1
+  }
+  const list = [...map.entries()]
+    .map(([group, count]) => ({ group, count }))
+    .sort((a, b) => a.group.localeCompare(b.group))
+  if (ungrouped > 0) list.push({ group: '', count: ungrouped })
+  return list
+}
+
 export function countByStatus(notes: Note[], status: NoteStatus): number {
   return notes.filter((n) => n.status === status).length
+}
+
+export function IsFiltering(filter: FilterState, query: string): boolean {
+  return Boolean(
+    query.trim() ||
+      filter.status !== 'all' ||
+      filter.type !== 'all' ||
+      filter.tag ||
+      filter.group
+  )
 }
 
 export function backlinksFor(note: Note, all: Note[]): Note[] {

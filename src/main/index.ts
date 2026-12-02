@@ -2,6 +2,7 @@ import { app, BrowserWindow, ipcMain } from 'electron'
 import path from 'node:path'
 import { registerNotesIpc } from './notes'
 import { registerUpdater } from './updater'
+import { registerAIIpc } from './ai'
 
 let mainWindow: BrowserWindow | null = null
 
@@ -61,6 +62,7 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     registerNotesIpc()
     registerWindowIpc()
+    registerAIIpc()
     createWindow()
     registerUpdater(() => mainWindow)
 

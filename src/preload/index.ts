@@ -1,6 +1,12 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { NewNoteInput, Note } from '../shared/note'
 import type { UpdaterCheckResult, UpdaterStatus } from '../shared/updater'
+import type {
+  AIConfig,
+  AIOrganizeInput,
+  AIPublicConfig,
+  AIResult
+} from '../shared/ai'
 
 const api = {
   notes: {
@@ -32,6 +38,19 @@ const api = {
       ipcRenderer.on('updater:status', handler)
       return () => ipcRenderer.removeListener('updater:status', handler)
     }
+  },
+  groups: {
+    list: (): Promise<string[]> => ipcRenderer.invoke('groups:list'),
+    create: (name: string): Promise<string[]> => ipcRenderer.invoke('groups:create', name),
+    delete: (name: string): Promise<string[]> => ipcRenderer.invoke('groups:delete', name)
+  },
+  ai: {
+    getConfig: (): Promise<AIPublicConfig> => ipcRenderer.invoke('ai:get-config'),
+    saveConfig: (config: Partial<AIConfig>): Promise<AIPublicConfig> =>
+      ipcRenderer.invoke('ai:save-config', config),
+    test: (): Promise<AIResult> => ipcRenderer.invoke('ai:test'),
+    organize: (input: AIOrganizeInput): Promise<AIResult> =>
+      ipcRenderer.invoke('ai:organize', input)
   }
 }
 

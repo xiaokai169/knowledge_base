@@ -5,6 +5,8 @@ import Sidebar from './components/Sidebar'
 import NoteList from './components/NoteList'
 import NotePanel from './components/NotePanel'
 import UpdateBanner from './components/UpdateBanner'
+import NewNoteDialog from './components/NewNoteDialog'
+import SettingsDialog from './components/SettingsDialog'
 import { useNotesStore } from './store/useNotes'
 import { filterNotes } from './lib/filter'
 import { useTheme } from './hooks/useTheme'
@@ -21,7 +23,7 @@ export default function App(): JSX.Element {
   const filter = useNotesStore((s) => s.filter)
   const selectedId = useNotesStore((s) => s.selectedId)
   const select = useNotesStore((s) => s.select)
-  const create = useNotesStore((s) => s.create)
+  const openNewNote = useNotesStore((s) => s.openNewNote)
 
   const visible = useMemo(() => filterNotes(notes, query, filter), [notes, query, filter])
 
@@ -48,7 +50,7 @@ export default function App(): JSX.Element {
       if (!meta) return
       if (e.key.toLowerCase() === 'n') {
         e.preventDefault()
-        create()
+        openNewNote()
       } else if (e.key.toLowerCase() === 'k') {
         e.preventDefault()
         const el = document.getElementById('global-search') as HTMLInputElement | null
@@ -58,7 +60,7 @@ export default function App(): JSX.Element {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [create])
+  }, [openNewNote])
 
   if (!loaded) {
     return (
@@ -91,6 +93,8 @@ export default function App(): JSX.Element {
         <NoteList notes={visible} total={notes.length} />
         <NotePanel />
       </div>
+      <NewNoteDialog />
+      <SettingsDialog />
     </div>
   )
 }

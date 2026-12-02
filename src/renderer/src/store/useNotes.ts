@@ -1,17 +1,23 @@
 import { create } from 'zustand'
 import type { NewNoteInput, Note } from '@shared/note'
+import type { AIConfig, AIPublicConfig } from '@shared/ai'
 import type { FilterState } from '../lib/filter'
 
 type EditorMode = 'edit' | 'preview'
 
 interface NotesStore {
   notes: Note[]
+  groups: string[]
+  aiConfig: AIPublicConfig | null
   loaded: boolean
   selectedId: string | null
   query: string
   filter: FilterState
   mode: EditorMode
   sourceMode: boolean
+  newNoteOpen: boolean
+  settingsOpen: boolean
+  sidebarCollapsed: boolean
 
   load: () => Promise<void>
   select: (id: string | null) => void
@@ -23,6 +29,14 @@ interface NotesStore {
   setMode: (mode: EditorMode) => void
   toggleSource: () => void
   resetFilter: () => void
+  addGroup: (name: string) => Promise<void>
+  removeGroup: (name: string) => Promise<void>
+  saveAIConfig: (config: Partial<AIConfig>) => Promise<AIPublicConfig>
+  openNewNote: () => void
+  closeNewNote: () => void
+  openSettings: () => void
+  closeSettings: () => void
+  toggleSidebar: () => void
 }
 
 const saveTimers = new Map<string, ReturnType<typeof setTimeout>>()
@@ -43,21 +57,32 @@ function scheduleSave(id: string): void {
   )
 }
 
-export const initialFilter: FilterState = { status: 'all', type: 'all', tag: null }
+export const initialFilter: FilterState = { status: 'all', type: 'all', tag: null, group: null }
 
 export const useNotesStore = create<NotesStore>((set, get) => ({
   notes: [],
+  groups: [],
+  aiConfig: null,
   loaded: false,
   selectedId: null,
   query: '',
   filter: { ...initialFilter },
   mode: 'edit',
   sourceMode: false,
+  newNoteOpen: false,
+  settingsOpen: false,
+  sidebarCollapsed: false,
 
   load: async () => {
-    const notes = await window.api.notes.list()
+    const [notes, groups, aiConfig] = await Promise.all([
+      window.api.notes.list(),
+      window.api.groups.list(),
+      window.api.ai.getConfig()
+    ])
     set((state) => ({
       notes,
+      groups,
+      aiConfig,
       loaded: true,
       selectedId: state.selectedId ?? notes[0]?.id ?? null
     }))
@@ -68,8 +93,10 @@ export const useNotesStore = create<NotesStore>((set, get) => ({
   create: async (input) => {
     try {
       const note = await window.api.notes.create(input)
+      const groups = await window.api.groups.list()
       set((state) => ({
         notes: [note, ...state.notes],
+        groups,
         selectedId: note.id,
         mode: 'edit',
         sourceMode: false,
@@ -103,8 +130,7 @@ export const useNotesStore = create<NotesStore>((set, get) => ({
     }
     set((state) => {
       const notes = state.notes.filter((n) => n.id !== id)
-      const selectedId =
-        state.selectedId === id ? (notes[0]?.id ?? null) : state.selectedId
+      const selectedId = state.selectedId === id ? (notes[0]?.id ?? null) : state.selectedId
       return { notes, selectedId }
     })
   },
@@ -113,7 +139,35 @@ export const useNotesStore = create<NotesStore>((set, get) => ({
   setFilter: (patch) => set((state) => ({ filter: { ...state.filter, ...patch } })),
   setMode: (mode) => set({ mode }),
   toggleSource: () => set((state) => ({ sourceMode: !state.sourceMode })),
-  resetFilter: () => set({ filter: { ...initialFilter } })
+  resetFilter: () => set({ filter: { ...initialFilter } }),
+
+  addGroup: async (name) => {
+    const groups = await window.api.groups.create(name)
+    set({ groups })
+  },
+
+  removeGroup: async (name) => {
+    const groups = await window.api.groups.delete(name)
+    const notes = await window.api.notes.list()
+    set((state) => ({
+      groups,
+      notes,
+      filter:
+        state.filter.group === name ? { ...state.filter, group: null } : state.filter
+    }))
+  },
+
+  saveAIConfig: async (config) => {
+    const aiConfig = await window.api.ai.saveConfig(config)
+    set({ aiConfig })
+    return aiConfig
+  },
+
+  openNewNote: () => set({ newNoteOpen: true }),
+  closeNewNote: () => set({ newNoteOpen: false }),
+  openSettings: () => set({ settingsOpen: true }),
+  closeSettings: () => set({ settingsOpen: false }),
+  toggleSidebar: () => set((state) => ({ sidebarCollapsed: !state.sidebarCollapsed }))
 }))
 
 export function useSelectedNote(): Note | null {

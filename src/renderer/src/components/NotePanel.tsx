@@ -3,6 +3,7 @@ import {
   BookMarked,
   Code,
   Eye,
+  Folder,
   Inbox,
   PenLine,
   Pencil,
@@ -42,6 +43,7 @@ function NoteView({ note, notes }: { note: Note; notes: Note[] }): JSX.Element {
   const setMode = useNotesStore((s) => s.setMode)
   const sourceMode = useNotesStore((s) => s.sourceMode)
   const toggleSource = useNotesStore((s) => s.toggleSource)
+  const groups = useNotesStore((s) => s.groups)
 
   const set = (patch: Partial<Note>): void => update(note.id, patch)
   const readingHtml = useMemo(() => renderReadingHTML(note.body), [note.body])
@@ -171,6 +173,24 @@ function NoteView({ note, notes }: { note: Note; notes: Note[] }): JSX.Element {
             <TagEditor tags={note.tags} onChange={(tags) => set({ tags })} />
           </div>
 
+          <div className="mt-2.5 flex items-center gap-1.5 text-[11.5px]">
+            <span className="flex shrink-0 items-center gap-1 text-ink-400">
+              <Folder size={11} /> 分组
+            </span>
+            <input
+              list="note-group-options"
+              value={note.group}
+              onChange={(e) => set({ group: e.target.value })}
+              placeholder="未分组"
+              className="h-6 w-[150px] rounded-md border border-ink-200/70 bg-white px-1.5 text-[11.5px] text-ink-600 transition focus:border-accent-400 dark:border-white/10 dark:bg-white/5 dark:text-ink-200"
+            />
+            <datalist id="note-group-options">
+              {groups.map((group) => (
+                <option key={group} value={group} />
+              ))}
+            </datalist>
+          </div>
+
           <div className="mt-2.5 flex items-center gap-2 text-[11.5px]">
             <span className="shrink-0 text-ink-400">来源</span>
             <input
@@ -266,7 +286,7 @@ function NoteView({ note, notes }: { note: Note; notes: Note[] }): JSX.Element {
 }
 
 function EmptyPanel({ hasNotes }: { hasNotes: boolean }): JSX.Element {
-  const create = useNotesStore((s) => s.create)
+  const openNewNote = useNotesStore((s) => s.openNewNote)
   const resetFilter = useNotesStore((s) => s.resetFilter)
   const setQuery = useNotesStore((s) => s.setQuery)
 
@@ -329,7 +349,7 @@ function EmptyPanel({ hasNotes }: { hasNotes: boolean }): JSX.Element {
         </div>
 
         <button
-          onClick={() => create()}
+          onClick={openNewNote}
           className="mt-8 inline-flex items-center gap-1.5 rounded-lg bg-accent-600 px-5 py-2.5 text-[13px] font-medium text-white shadow-sm transition hover:bg-accent-700 active:scale-[0.99]"
         >
           <Plus size={15} /> 记下第一条

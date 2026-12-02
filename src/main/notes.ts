@@ -87,12 +87,13 @@ export function createNote(input: NewNoteInput = {}): Note {
     title,
     type: input.type ?? 'concept',
     tags: input.tags ?? [],
+    group: input.group ?? '',
     source: input.source ?? EMPTY_SOURCE,
     date: toDateString(now),
     status: input.status ?? 'inbox',
     value: input.value ?? '',
     body: input.body ?? '',
-    relations: [],
+    relations: input.relations ?? [],
     reuseLog: [],
     createdAt: now.toISOString(),
     updatedAt: now.toISOString()
@@ -131,6 +132,51 @@ export async function deleteNote(id: string): Promise<void> {
   }
 }
 
+function groupsFile(): string {
+  return path.join(app.getPath('userData'), 'groups.json')
+}
+
+function readGroupsFile(): string[] {
+  try {
+    if (!fs.existsSync(groupsFile())) return []
+    const parsed = JSON.parse(fs.readFileSync(groupsFile(), 'utf-8'))
+    return Array.isArray(parsed) ? parsed.filter((g): g is string => typeof g === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+function writeGroupsFile(groups: string[]): void {
+  fs.writeFileSync(groupsFile(), JSON.stringify([...new Set(groups)], null, 2), 'utf-8')
+}
+
+/** 分组列表 = groups.json + 笔记里实际用到的分组 */
+export function listGroups(): string[] {
+  const set = new Set(readGroupsFile())
+  for (const note of listNotes()) if (note.group) set.add(note.group)
+  return [...set].sort((a, b) => a.localeCompare(b))
+}
+
+export function createGroup(name: string): string[] {
+  const trimmed = name.trim()
+  if (trimmed) {
+    const groups = readGroupsFile()
+    if (!groups.includes(trimmed)) groups.push(trimmed)
+    writeGroupsFile(groups)
+  }
+  return listGroups()
+}
+
+export function deleteGroup(name: string): string[] {
+  writeGroupsFile(readGroupsFile().filter((g) => g !== name))
+  for (const note of listNotes()) {
+    if (note.group === name) {
+      writeNote({ ...note, group: '', updatedAt: new Date().toISOString() })
+    }
+  }
+  return listGroups()
+}
+
 export function registerNotesIpc(): void {
   ipcMain.handle('notes:list', () => listNotes())
   ipcMain.handle('notes:get', (_e, id: string) => getNote(id))
@@ -141,4 +187,7 @@ export function registerNotesIpc(): void {
     ensureDir()
     return shell.openPath(notesDir())
   })
+  ipcMain.handle('groups:list', () => listGroups())
+  ipcMain.handle('groups:create', (_e, name: string) => createGroup(name))
+  ipcMain.handle('groups:delete', (_e, name: string) => deleteGroup(name))
 }

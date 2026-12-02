@@ -31,9 +31,11 @@ export interface NewNoteInput {
   type?: NoteType
   status?: NoteStatus
   tags?: string[]
+  group?: string
   source?: string
   value?: string
   body?: string
+  relations?: string[]
 }
 
 export interface Note {
@@ -41,6 +43,8 @@ export interface Note {
   title: string
   type: NoteType
   tags: string[]
+  /** 所属分组(父级),空字符串表示未分组 */
+  group: string
   source: string
   /** 记录日期 YYYY-MM-DD */
   date: string
@@ -182,16 +186,18 @@ export function parseNote(
   let type: NoteType = 'concept'
   let status: NoteStatus = 'inbox'
   let tags: string[] = []
+  let group = ''
   let source = ''
   let date = ''
 
   for (const line of lines) {
-    const m = line.match(/^[-*]\s*(类型|标签|来源|记录日期|状态)\s*[：:]\s*(.*)$/)
+    const m = line.match(/^[-*]\s*(类型|标签|分组|来源|记录日期|状态)\s*[：:]\s*(.*)$/)
     if (!m) continue
     const [, key, value] = m
     if (key === '类型') type = normalizeType(value)
     else if (key === '状态') status = normalizeStatus(value)
     else if (key === '标签') tags = parseTags(value)
+    else if (key === '分组') group = value.trim()
     else if (key === '来源') source = value.trim()
     else if (key === '记录日期') date = value.trim()
   }
@@ -205,6 +211,7 @@ export function parseNote(
     title: title || '无标题',
     type,
     tags,
+    group,
     source: source === EMPTY_SOURCE ? '' : source,
     date,
     status,
@@ -229,6 +236,7 @@ export function serializeNote(note: Note): string {
   sections.push('')
   sections.push(`- 类型：${TYPE_LABELS[note.type]}`)
   sections.push(`- 标签：${tagLine}`)
+  sections.push(`- 分组：${note.group || ''}`)
   sections.push(`- 来源：${note.source || EMPTY_SOURCE}`)
   sections.push(`- 记录日期：${note.date}`)
   sections.push(`- 状态：${STATUS_LABELS[note.status]}`)
