@@ -6,7 +6,8 @@ import type {
   AIOrganizeInput,
   AIOrganizedNote,
   AIPublicConfig,
-  AIResult
+  AIResult,
+  AITitleResult
 } from '../shared/ai'
 import type { NoteType } from '../shared/note'
 
@@ -224,9 +225,49 @@ export async function organizeWithAI(input: AIOrganizeInput): Promise<AIResult> 
   }
 }
 
+export async function generateTitleWithAI(content: string): Promise<AITitleResult> {
+  const config = readConfig()
+  if (!publicConfig(config).configured) {
+    return { ok: false, message: '还没有配置 AI：请先在设置里填写接口地址、API Key 和模型。' }
+  }
+  const text = content.trim().slice(0, 4000)
+  if (!text) return { ok: false, message: '内容为空' }
+
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 30000)
+  try {
+    const reply = await callChat(
+      config,
+      [
+        {
+          role: 'system',
+          content:
+            '你是标题助手。根据用户给的内容，生成一个简洁、具体的中文标题，不超过 20 个字，不要使用引号、书名号、序号或结尾句号，只输出标题本身。'
+        },
+        { role: 'user', content: text }
+      ],
+      controller.signal,
+      false
+    )
+    const title = reply
+      .trim()
+      .replace(/^["'“”「」『』《》\s]+|["'“”「」『』《》\s]+$/g, '')
+      .split('\n')[0]
+      .slice(0, 40)
+    return title ? { ok: true, title } : { ok: false, message: 'AI 未返回标题' }
+  } catch (err) {
+    const message =
+      (err as Error).name === 'AbortError' ? '请求超时（30 秒）' : (err as Error).message
+    return { ok: false, message }
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 export function registerAIIpc(): void {
   ipcMain.handle('ai:get-config', () => getAIConfig())
   ipcMain.handle('ai:save-config', (_e, config: Partial<AIConfig>) => saveAIConfig(config))
   ipcMain.handle('ai:test', () => testAIConfig())
   ipcMain.handle('ai:organize', (_e, input: AIOrganizeInput) => organizeWithAI(input))
+  ipcMain.handle('ai:title', (_e, content: string) => generateTitleWithAI(content))
 }

@@ -1,10 +1,13 @@
-import { useMemo, type MouseEvent, type ReactNode } from 'react'
+import { useMemo, useState, type MouseEvent, type ReactNode } from 'react'
 import {
+  ArrowLeft,
   BookMarked,
+  Check,
   Code,
   Eye,
   Folder,
   Inbox,
+  Loader2,
   PenLine,
   Pencil,
   Plus,
@@ -13,10 +16,17 @@ import {
   SearchX,
   Sparkles,
   Trash2,
+  Wand2,
   ArrowRight
 } from 'lucide-react'
 import type { Note, NoteStatus } from '@shared/note'
-import { NOTE_STATUSES, NOTE_TYPES, STATUS_LABELS, TYPE_LABELS } from '@shared/note'
+import {
+  NOTE_STATUSES,
+  NOTE_TYPES,
+  STATUS_LABELS,
+  TYPE_LABELS,
+  toDateString
+} from '@shared/note'
 import { useNotesStore } from '../store/useNotes'
 import { cn, statusMeta } from '../lib/utils'
 import { renderReadingHTML } from '../lib/markdown'
@@ -48,6 +58,54 @@ function NoteView({ note, notes }: { note: Note; notes: Note[] }): JSX.Element {
   const set = (patch: Partial<Note>): void => update(note.id, patch)
   const readingHtml = useMemo(() => renderReadingHTML(note.body), [note.body])
 
+  // 正文专注编辑:点开占满右侧,保存后回到配置
+  const [contentEditing, setContentEditing] = useState(false)
+  const [draftBody, setDraftBody] = useState('')
+  const [savingContent, setSavingContent] = useState(false)
+  const [generatingTitle, setGeneratingTitle] = useState(false)
+
+  const openContent = (): void => {
+    setDraftBody(note.body)
+    setContentEditing(true)
+  }
+  const cancelContent = (): void => setContentEditing(false)
+
+  const isAutoTitle = (title: string): boolean =>
+    !title.trim() || title === '无标题笔记' || /^\d{4}-\d{2}-\d{2}$/.test(title)
+
+  // 保存正文:标题还是默认值时,按正文用 AI 生成;正文为空则直接用日期,不调 AI
+  const saveContent = async (): Promise<void> => {
+    setSavingContent(true)
+    let nextTitle = note.title
+    const auto = isAutoTitle(note.title)
+    if (draftBody.trim()) {
+      if (auto) {
+        const res = await window.api.ai.generateTitle(draftBody)
+        nextTitle =
+          res.ok && res.title
+            ? res.title
+            : draftBody.split('\n')[0].trim().slice(0, 24) || toDateString()
+      }
+    } else if (auto) {
+      nextTitle = toDateString()
+    }
+    set({ body: draftBody, title: nextTitle })
+    setSavingContent(false)
+    setContentEditing(false)
+  }
+
+  const generateTitle = async (): Promise<void> => {
+    const content = contentEditing ? draftBody : note.body
+    if (!content.trim()) {
+      set({ title: toDateString() })
+      return
+    }
+    setGeneratingTitle(true)
+    const res = await window.api.ai.generateTitle(content)
+    setGeneratingTitle(false)
+    if (res.ok && res.title) set({ title: res.title })
+  }
+
   const handleDelete = (): void => {
     if (window.confirm(`删除「${note.title}」？\n文件会被移到回收站。`)) {
       remove(note.id)
@@ -63,6 +121,79 @@ function NoteView({ note, notes }: { note: Note; notes: Note[] }): JSX.Element {
     const found = notes.find((n) => n.title === title)
     if (found) select(found.id)
     else create({ title, status: 'inbox', value: '', body: '' })
+  }
+
+  if (contentEditing) {
+    return (
+      <section className="flex min-w-0 flex-1 flex-col bg-white dark:bg-[#1a1a16]">
+        <div className="no-drag flex h-12 shrink-0 items-center justify-between gap-3 border-b border-ink-200/70 px-5 dark:border-white/5">
+          <div className="flex min-w-0 items-center gap-2">
+            <button
+              onClick={cancelContent}
+              className="flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[12px] text-ink-500 transition hover:bg-ink-100 dark:text-ink-400 dark:hover:bg-white/10"
+            >
+              <ArrowLeft size={14} /> 返回
+            </button>
+            <span className="truncate text-[12px] text-ink-400">· {note.title}</span>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              onClick={generateTitle}
+              disabled={generatingTitle}
+              title="根据内容生成标题"
+              className="flex items-center gap-1 rounded-md px-2 py-1 text-[11.5px] text-ink-500 transition hover:bg-ink-100 disabled:opacity-50 dark:text-ink-400 dark:hover:bg-white/10"
+            >
+              {generatingTitle ? (
+                <Loader2 size={12} className="animate-spin" />
+              ) : (
+                <Wand2 size={12} />
+              )}
+              生成标题
+            </button>
+            <button
+              onClick={toggleSource}
+              className="flex items-center gap-1 rounded-md px-2 py-1 text-[11.5px] text-ink-500 transition hover:bg-ink-100 dark:text-ink-400 dark:hover:bg-white/10"
+            >
+              {sourceMode ? (
+                <>
+                  <PenLine size={11} /> 所见即所得
+                </>
+              ) : (
+                <>
+                  <Code size={11} /> 源码
+                </>
+              )}
+            </button>
+            <button
+              onClick={saveContent}
+              disabled={savingContent}
+              className="flex items-center gap-1.5 rounded-lg bg-accent-600 px-3.5 py-1.5 text-[12px] font-medium text-white shadow-sm transition hover:bg-accent-700 disabled:opacity-70"
+            >
+              {savingContent ? (
+                <Loader2 size={13} className="animate-spin" />
+              ) : (
+                <Check size={13} />
+              )}
+              保存并返回
+            </button>
+          </div>
+        </div>
+        <div className="flex-1 overflow-y-auto">
+          <div className="focus-editor mx-auto flex min-h-full w-full max-w-[860px] flex-col px-8 py-6">
+            {sourceMode ? (
+              <textarea
+                value={draftBody}
+                onChange={(e) => setDraftBody(e.target.value)}
+                placeholder={'## 核心内容\n\n用 Markdown 写正文…'}
+                className="source-editor min-h-[calc(100vh-200px)] w-full flex-1 resize-none rounded-lg border border-ink-200 bg-ink-50/50 p-4 text-ink-700 transition focus:border-accent-400 focus:ring-2 focus:ring-accent-500/10 dark:border-white/10 dark:bg-white/[0.03] dark:text-ink-200"
+              />
+            ) : (
+              <RichEditor markdown={draftBody} onChange={setDraftBody} />
+            )}
+          </div>
+        </div>
+      </section>
+    )
   }
 
   return (
@@ -121,12 +252,27 @@ function NoteView({ note, notes }: { note: Note; notes: Note[] }): JSX.Element {
 
       <div className="flex-1 overflow-y-auto">
         <article className="mx-auto w-full max-w-[780px] px-10 pb-24 pt-8">
-          <input
-            value={note.title}
-            onChange={(e) => set({ title: e.target.value })}
-            placeholder="标题：一句话说清这条笔记讲什么"
-            className="block w-full bg-transparent text-[26px] font-bold leading-tight tracking-tight text-ink-900 outline-none placeholder:text-ink-300/80 dark:text-white dark:placeholder:text-ink-600"
-          />
+          <div className="flex items-start gap-2">
+            <input
+              value={note.title}
+              onChange={(e) => set({ title: e.target.value })}
+              placeholder="标题：一句话说清这条笔记讲什么"
+              className="min-w-0 flex-1 bg-transparent text-[26px] font-bold leading-tight tracking-tight text-ink-900 outline-none placeholder:text-ink-300/80 dark:text-white dark:placeholder:text-ink-600"
+            />
+            <button
+              onClick={generateTitle}
+              disabled={generatingTitle}
+              title="根据正文用 AI 生成标题（正文为空则用日期）"
+              className="mt-1 flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-[11px] text-ink-400 transition hover:bg-ink-100 hover:text-accent-600 disabled:opacity-50 dark:hover:bg-white/10 dark:hover:text-accent-300"
+            >
+              {generatingTitle ? (
+                <Loader2 size={14} className="animate-spin" />
+              ) : (
+                <Wand2 size={14} />
+              )}
+              <span className="hidden sm:inline">生成标题</span>
+            </button>
+          </div>
 
           <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2">
             <div className="flex items-center gap-0.5 rounded-md bg-ink-100/70 p-0.5 dark:bg-white/5">
@@ -226,23 +372,10 @@ function NoteView({ note, notes }: { note: Note; notes: Note[] }): JSX.Element {
               </span>
               {mode === 'edit' && (
                 <button
-                  onClick={toggleSource}
-                  className={cn(
-                    'flex items-center gap-1 text-[11px] transition',
-                    sourceMode
-                      ? 'text-accent-600 dark:text-accent-300'
-                      : 'text-ink-400 hover:text-ink-700 dark:hover:text-ink-200'
-                  )}
+                  onClick={openContent}
+                  className="flex items-center gap-1 rounded-md bg-ink-100 px-2 py-1 text-[11.5px] text-ink-600 transition hover:bg-ink-200 dark:bg-white/5 dark:text-ink-300 dark:hover:bg-white/10"
                 >
-                  {sourceMode ? (
-                    <>
-                      <PenLine size={11} /> 所见即所得
-                    </>
-                  ) : (
-                    <>
-                      <Code size={11} /> 源码
-                    </>
-                  )}
+                  <PenLine size={11} /> {note.body.trim() ? '编辑内容' : '填写内容'}
                 </button>
               )}
             </div>
@@ -257,15 +390,30 @@ function NoteView({ note, notes }: { note: Note; notes: Note[] }): JSX.Element {
               ) : (
                 <p className="text-[13px] text-ink-300 dark:text-ink-600">这条笔记还没有正文。</p>
               )
-            ) : sourceMode ? (
-              <textarea
-                value={note.body}
-                onChange={(e) => set({ body: e.target.value })}
-                placeholder={'## 核心内容\n\n在这里用 Markdown 写正文…'}
-                className="source-editor min-h-[420px] w-full resize-y rounded-lg border border-ink-200 bg-ink-50/60 p-4 text-ink-700 transition focus:border-accent-400 focus:ring-2 focus:ring-accent-500/10 dark:border-white/10 dark:bg-white/[0.03] dark:text-ink-200"
-              />
+            ) : note.body.trim() ? (
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={openContent}
+                className="group block w-full cursor-pointer rounded-xl border border-ink-200/70 bg-ink-50/30 p-4 text-left transition hover:border-accent-300 dark:border-white/10 dark:bg-white/[0.02] dark:hover:border-accent-500/40"
+              >
+                <div className="relative max-h-[300px] overflow-hidden">
+                  <div className="note-prose" dangerouslySetInnerHTML={{ __html: readingHtml }} />
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-white to-transparent dark:from-[#1a1a16]" />
+                </div>
+                <span className="mt-2 inline-flex items-center gap-1 text-[11.5px] font-medium text-accent-600 group-hover:underline dark:text-accent-300">
+                  <PenLine size={11} /> 点击打开大编辑区继续写
+                </span>
+              </div>
             ) : (
-              <RichEditor markdown={note.body} onChange={(body) => set({ body })} />
+              <button
+                onClick={openContent}
+                className="flex w-full flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-ink-300 py-12 text-ink-400 transition hover:border-accent-400 hover:text-accent-600 dark:border-white/15 dark:text-ink-500 dark:hover:border-accent-500/50 dark:hover:text-accent-300"
+              >
+                <PenLine size={20} />
+                <span className="text-[12.5px]">点击填写正文内容</span>
+                <span className="text-[11px] opacity-70">会打开一个更大的编辑区域</span>
+              </button>
             )}
           </div>
 

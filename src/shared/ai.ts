@@ -35,3 +35,9 @@ export interface AIResult {
   message?: string
   data?: AIOrganizedNote
 }
+
+export interface AITitleResult {
+  ok: boolean
+  title?: string
+  message?: string
+}

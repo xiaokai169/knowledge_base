@@ -5,7 +5,8 @@ import type {
   AIConfig,
   AIOrganizeInput,
   AIPublicConfig,
-  AIResult
+  AIResult,
+  AITitleResult
 } from '../shared/ai'
 
 const api = {
@@ -50,7 +51,9 @@ const api = {
       ipcRenderer.invoke('ai:save-config', config),
     test: (): Promise<AIResult> => ipcRenderer.invoke('ai:test'),
     organize: (input: AIOrganizeInput): Promise<AIResult> =>
-      ipcRenderer.invoke('ai:organize', input)
+      ipcRenderer.invoke('ai:organize', input),
+    generateTitle: (content: string): Promise<AITitleResult> =>
+      ipcRenderer.invoke('ai:title', content)
   }
 }
 
